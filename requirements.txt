@@ -1,0 +1,12 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+streamlit
+requests
+pandas
+numpy
+pillow
+transformers
+opencv-python-headless
+streamlit-js-eval
+deep-translator

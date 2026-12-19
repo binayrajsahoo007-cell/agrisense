@@ -1,0 +1,10 @@
+.streamlit/secrets.toml
+data/PlantVillage/
+__pycache__/
+*.pyc
+gradcam_output*.jpg
+src/translation_cache.json
+venv/
+.venv/
+src_backup/
+gradcam_output*.png
