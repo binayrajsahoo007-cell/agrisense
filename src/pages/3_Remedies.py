@@ -6,6 +6,7 @@ import streamlit as st
 from i18n import t, language_selector, get_lang, auto, prefetch
 from remedies import crops_map, get_remedy, parse_label
 from remedies_i18n import translate_remedy, CROPS, CONDS
+from auth import require_login
 
 st.set_page_config(page_title="AgriSense · Remedies", page_icon="💊", layout="wide")
 try:
@@ -13,7 +14,9 @@ try:
     apply_theme()
 except Exception:
     pass
-language_selector()
+language_selector() 
+require_login()
+
 lang = get_lang()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,20 +56,19 @@ default_crop = parse_label(pre)[0] if pre else crops[0]
 if default_crop not in crops:
     default_crop = crops[0]
 
-if lang != "en":
-    prefetch(crops + [parse_label(l)[1] for c in crops for l in cmap[c]])
-
 c1, c2 = st.columns(2)
 with c1:
-    crop = st.selectbox(t("pick_crop"), crops, index=crops.index(default_crop), format_func=crop_name)
+    crop = st.selectbox(t("pick_crop"), crops, index=crops.index(default_crop),
+                        format_func=crop_name, key="rem_crop")
 with c2:
     labels = cmap[crop]
     d_idx = labels.index(pre) if pre in labels else 0
-    label = st.selectbox(t("pick_cond"), labels, index=d_idx, format_func=cond_name)
+    label = st.selectbox(t("pick_cond"), labels, index=d_idx,
+                         format_func=cond_name, key=f"rem_cond_{crop}")
 
 sev = None
-if st.checkbox(t("use_sev")):
-    sev = st.slider(t("sev_label"), 0, 100, 20)
+if st.checkbox(t("use_sev"), key="rem_use_sev"):
+    sev = st.slider(t("sev_label"), 0, 100, 20, key="rem_sev")
 
 weather = None
 if st.session_state.get("lat") is not None:
@@ -77,10 +79,11 @@ if st.session_state.get("lat") is not None:
 
 rem, done = translate_remedy(get_remedy(label, sev, weather), label, lang)
 
-# No hand-written translation for this disease: translate everything automatically
+# No hand-written translation for this disease: use the saved translations
+# (crop, condition and notes are already translated above, so only the rest is needed)
 if not done and lang != "en":
     rem = dict(rem)
-    text_keys = ("crop", "condition", "summary", "severity_note", "weather_note")
+    text_keys = ("summary",)
     list_keys = ("immediate", "organic", "chemical", "prevention")
     prefetch([rem[k] for k in text_keys if rem.get(k)] +
              [x for k in list_keys for x in rem.get(k, [])])

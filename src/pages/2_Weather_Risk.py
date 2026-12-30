@@ -5,9 +5,11 @@ from streamlit_js_eval import get_geolocation
 st.set_page_config(page_title="Agrisence AI - Weather & Risk", page_icon="🌦️", layout="centered")
 from theme import apply_theme
 from i18n import t, language_selector, register
+from auth import require_login
 
 apply_theme()
 language_selector()   # shows the language box and keeps the choice on this page
+require_login()
 
 # ------------------------------------------------------------ translations for this page
 register({

@@ -8,10 +8,10 @@ import salvage_data as D
 st.set_page_config(page_title="Salvage", page_icon="♻️", layout="wide")
 from theme import apply_theme
 from i18n import t, auto, prefetch, language_selector
-
+from auth import require_login
 apply_theme()
 language_selector()
-
+require_login()
 
 def prep(options):
     """Translate all texts of a list of options in one go (faster the first time)."""
@@ -30,17 +30,17 @@ st.caption(t("Turn damaged produce into value instead of throwing it away."))
 crops = list(D.PROCESSING.keys()) + ["Other"]
 prefetch(crops)
 c1, c2, c3 = st.columns(3)
-crop = c1.selectbox(t("Crop"), crops, format_func=auto)
-damage = c2.slider(t("Damage (%)"), 0, 100, int(st.session_state.get("severity_pct", 20)))
-qty = c3.number_input(t("Quantity (kg)"), min_value=0.0, value=10.0, step=1.0)
+crop = c1.selectbox(t("Crop"), crops, format_func=auto, key="sal_crop")
+damage = c2.slider(t("Damage (%)"), 0, 100, int(st.session_state.get("severity_pct", 20)), key="sal_damage")
+qty = c3.number_input(t("Quantity (kg)"), min_value=0.0, value=10.0, step=1.0, key="sal_qty")
 
-mould = st.checkbox(t("The produce has visible mould, rot or a bad smell"))
-sprayed = st.checkbox(t("I sprayed a pesticide/fungicide recently"))
+mould = st.checkbox(t("The produce has visible mould, rot or a bad smell"), key="sal_mould")
+sprayed = st.checkbox(t("I sprayed a pesticide/fungicide recently"), key="sal_sprayed")
 wait_left = 0
 if sprayed:
     a, b = st.columns(2)
-    days_since = a.number_input(t("Days since last spray"), 0, 60, 0)
-    wait_days = b.number_input(t("Waiting period on the product label (days)"), 0, 60, 7)
+    days_since = a.number_input(t("Days since last spray"), 0, 60, 0, key="sal_days_since")
+    wait_days = b.number_input(t("Waiting period on the product label (days)"), 0, 60, 7, key="sal_wait_days")
     wait_left = max(0, wait_days - days_since)
 
 st.markdown("---")

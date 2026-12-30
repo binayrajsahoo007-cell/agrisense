@@ -6,10 +6,12 @@ from streamlit_js_eval import get_geolocation
 
 from theme import apply_theme
 from i18n import t, language_selector
+from auth import require_login, get_history
 
 st.set_page_config(page_title="AgriSense", page_icon="🌱", layout="wide")
 apply_theme(home=True)
 language_selector()
+require_login()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGES_DIR = "pages" if os.path.isdir(os.path.join(HERE, "pages")) else "PAGES"
@@ -69,20 +71,20 @@ def describe(code):
 
 
 def load_history():
-    try:
-        df = pd.read_csv(HISTORY)
-        if len(df):
-            return df.sort_values(df.columns[0], ascending=False), False
-    except Exception:
-        pass
-    now = datetime.datetime.now()
-    sample = pd.DataFrame([
-        {"time": (now - datetime.timedelta(hours=2)).strftime("%d %b, %H:%M"), "crop": "Tomato", "disease": "Early Blight", "severity": 28},
-        {"time": (now - datetime.timedelta(days=1)).strftime("%d %b, %H:%M"), "crop": "Potato", "disease": "Healthy", "severity": 0},
-        {"time": (now - datetime.timedelta(days=2)).strftime("%d %b, %H:%M"), "crop": "Chilli", "disease": "Leaf Curl", "severity": 55},
-    ])
+    rows = []
+    for at, feature, details in get_history(st.session_state["user"]):
+        if feature != "Disease scan":
+            continue
+        label, _, damage = details.rpartition(", damage ")
+        crop, _, disease = label.partition("___")
+        rows.append({"time": at, "crop": crop.replace("_", " "),
+                     "disease": disease.replace("_", " "),
+                     "severity": float(damage.rstrip("%"))})
+    if rows:
+        return pd.DataFrame(rows), False
+    sample = pd.DataFrame([{"time": "Example", "crop": "Tomato",
+                            "disease": "Early Blight", "severity": 28}])
     return sample, True
-
 
 def find_page(prefix):
     folder = os.path.join(HERE, PAGES_DIR)

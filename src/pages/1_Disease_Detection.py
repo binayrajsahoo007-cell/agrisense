@@ -16,9 +16,11 @@ from theme import apply_theme
 from i18n import t, language_selector, get_lang, register, auto
 from remedies import parse_label
 from remedies_i18n import CROPS, CONDS
+from auth import require_login, save_history
 
 apply_theme()
 language_selector()
+require_login()
 
 # ------------------------------------------------------------ translations for this page
 register({
@@ -471,7 +473,11 @@ def reverse_place(lat, lon):
         pass
     return None
 
-
+def log_scan(file, disease, severity):
+    key = (st.session_state.get("user"), file.file_id)
+    if st.session_state.get("logged_scan") != key:  # avoid saving the same photo on every rerun
+        save_history("Disease scan", f"{disease}, damage {severity:.0f}%")
+        st.session_state["logged_scan"] = key
 # ------------------------------------------------------------ page
 st.title("🌿 " + t("dd_title"))
 st.write(t("dd_intro"))
@@ -593,7 +599,7 @@ if uploaded_file is not None:
                 st.session_state["last_result"]["severity_pct"] = severity
                 st.session_state["severity_pct"] = severity   # Salvage slider starts from this value
                 save_scan(uploaded_file, disease, confidence, severity)
-
+                log_scan(uploaded_file, disease, severity)
                 st.subheader(t("dd_severity"))
                 s1, s2 = st.columns(2)
                 with s1:
@@ -620,3 +626,4 @@ if uploaded_file is not None:
 
         if "healthy" in disease.lower():
             save_scan(uploaded_file, disease, confidence, 0)
+            log_scan(uploaded_file, disease, 0)

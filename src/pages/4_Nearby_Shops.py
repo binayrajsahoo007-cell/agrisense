@@ -9,9 +9,11 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 st.set_page_config(page_title="Nearby Shops | AgriSense", page_icon="🏪", layout="wide")
 from theme import apply_theme
 from i18n import language_picker, register, t, auto, prefetch
-
+from auth import require_login
 apply_theme()
+
 language_picker()
+require_login()
 from shops import find_shops, geocode, load_prices, price_at
 
 # (English, Hindi, Odia). Any text not listed here is translated automatically.

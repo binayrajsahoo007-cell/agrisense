@@ -8,9 +8,12 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 st.set_page_config(page_title="Crop Prices | AgriSense", page_icon="📈", layout="wide")
 from theme import apply_theme
 from i18n import language_picker, prefetch, register, t, auto
+from auth import require_login
 
 apply_theme()
 language_picker()
+require_login()
+
 from mandi import CROPS, STATES, get_prices
 
 # (English, Hindi, Odia). Any text not listed here is translated automatically.

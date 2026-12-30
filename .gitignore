@@ -9,3 +9,4 @@ venv/
 src_backup/
 gradcam_output*.png
 data/scan_history.csv
+users.db

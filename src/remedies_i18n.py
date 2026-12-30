@@ -1,5 +1,7 @@
 """Translation layer for remedies.py (Hindi + Odia). English is the fallback."""
 
+from i18n import auto
+
 CROPS = {
     "Apple": {"hi": "सेब", "or": "ସେଓ"},
     "Blueberry": {"hi": "ब्लूबेरी", "or": "ବ୍ଲୁବେରି"},
@@ -150,7 +152,7 @@ DETAIL = {
 def _tr(text, lang):
     if not text:
         return text
-    return STR.get(text, {}).get(lang, text)
+    return STR.get(text, {}).get(lang) or auto(text, lang)
 
 
 def translate_remedy(rem, label, lang):
