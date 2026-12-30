@@ -10,3 +10,4 @@ transformers
 opencv-python-headless
 streamlit-js-eval
 deep-translator
+supabase>=2,<3

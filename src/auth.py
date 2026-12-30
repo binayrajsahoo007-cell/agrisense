@@ -1,62 +1,55 @@
-"""Username/password login and per-farmer history (SQLite)."""
-import contextlib, hashlib, hmac, os, secrets, sqlite3, time
+"""Username/password login and per-farmer history (Supabase)."""
+import hashlib, hmac, secrets, time
+from datetime import datetime, timedelta, timezone
+
 import streamlit as st
+from supabase import create_client
 
-DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "users.db")
 MAX_FAILS, LOCK_SECONDS = 5, 300
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
-@contextlib.contextmanager
+@st.cache_resource
 def _db():
-    con = sqlite3.connect(DB, timeout=10)
-    try:
-        with con:  # commits, or rolls back on error
-            con.execute("""CREATE TABLE IF NOT EXISTS users(
-                username TEXT PRIMARY KEY, salt BLOB, pw_hash BLOB,
-                fails INTEGER DEFAULT 0, locked_until REAL DEFAULT 0)""")
-            con.execute("""CREATE TABLE IF NOT EXISTS history(
-                id INTEGER PRIMARY KEY, username TEXT, at TEXT DEFAULT (datetime('now','localtime')),
-                feature TEXT, details TEXT)""")
-            yield con
-    finally:
-        con.close()
+    # the secret key stays on the server, in Streamlit secrets; never put it in the code
+    return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_SECRET_KEY"])
 
 
 def _hash(password, salt):
-    return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1).hex()
+
+
+def _find(username):
+    rows = _db().table("app_users").select("*").eq("username", username).execute().data
+    return rows[0] if rows else None
 
 
 def sign_up(username, password):
     username = username.strip().lower()
     if len(username) < 3 or len(password) < 8:
         return "Username needs 3+ characters and password 8+ characters."
-    salt = secrets.token_bytes(16)
-    try:
-        with _db() as con:
-            con.execute("INSERT INTO users(username, salt, pw_hash) VALUES (?,?,?)",
-                        (username, salt, _hash(password, salt)))
-    except sqlite3.IntegrityError:
+    if _find(username):
         return "That username is already taken."
+    salt = secrets.token_bytes(16)
+    _db().table("app_users").insert(
+        {"username": username, "salt": salt.hex(), "pw_hash": _hash(password, salt)}).execute()
     return None
 
 
 def log_in(username, password):
     username = username.strip().lower()
-    with _db() as con:
-        row = con.execute("SELECT salt, pw_hash, fails, locked_until FROM users WHERE username=?",
-                          (username,)).fetchone()
-        if not row:
-            return "Wrong username or password."
-        salt, pw_hash, fails, locked_until = row
-        if time.time() < locked_until:
-            return "Too many wrong attempts. Try again in a few minutes."
-        if not hmac.compare_digest(pw_hash, _hash(password, salt)):
-            fails += 1
-            lock = time.time() + LOCK_SECONDS if fails >= MAX_FAILS else 0
-            con.execute("UPDATE users SET fails=?, locked_until=? WHERE username=?",
-                        (0 if lock else fails, lock, username))
-            return "Wrong username or password."
-        con.execute("UPDATE users SET fails=0, locked_until=0 WHERE username=?", (username,))
+    row = _find(username)
+    if not row:
+        return "Wrong username or password."
+    if time.time() < row["locked_until"]:
+        return "Too many wrong attempts. Try again in a few minutes."
+    users = _db().table("app_users")
+    if not hmac.compare_digest(row["pw_hash"], _hash(password, bytes.fromhex(row["salt"]))):
+        fails = row["fails"] + 1
+        lock = time.time() + LOCK_SECONDS if fails >= MAX_FAILS else 0
+        users.update({"fails": 0 if lock else fails, "locked_until": lock}).eq("username", username).execute()
+        return "Wrong username or password."
+    users.update({"fails": 0, "locked_until": 0}).eq("username", username).execute()
     st.session_state["user"] = username
     return None
 
@@ -97,17 +90,16 @@ def require_login():
 def save_history(feature, details):
     user = st.session_state.get("user")
     if user:
-        with _db() as con:
-            con.execute("INSERT INTO history(username, feature, details) VALUES (?,?,?)",
-                        (user, feature, details))
+        _db().table("history").insert(
+            {"username": user, "feature": feature, "details": details}).execute()
 
 
 def get_history(username):
-    with _db() as con:
-        return con.execute("SELECT at, feature, details FROM history WHERE username=? ORDER BY id DESC",
-                           (username,)).fetchall()
+    rows = (_db().table("history").select("at, feature, details")
+            .eq("username", username).order("id", desc=True).execute().data)
+    return [(datetime.fromisoformat(r["at"]).astimezone(IST).strftime("%d %b %Y, %H:%M"),
+             r["feature"], r["details"]) for r in rows]
 
 
 def clear_history(username):
-    with _db() as con:
-        con.execute("DELETE FROM history WHERE username=?", (username,))
+    _db().table("history").delete().eq("username", username).execute()
